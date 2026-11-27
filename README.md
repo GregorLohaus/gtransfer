@@ -2,7 +2,7 @@
 
 A self-hosted, end-to-end encrypted file transfer service. The server stores only ciphertext and never has access to encryption keys or plaintext.
 
-### [Canonical Repo Url](https://gitea.gregorlohaus.com/gregor/gtransfer)
+### [Canonical Repo Url](https://git.gregorlohaus.com/gregor/gtransfer)
 
 ## Encryption flow
 

@@ -1,0 +1,45 @@
+name: Deploy
+run-name: ${{ github.actor }} deployed latest version 🚀
+on:
+  push:
+    branches:
+      - "main"
+  workflow_dispatch:
+
+env:
+  DEPLOY_HOST: 46.224.153.172 # git.gregorlohaus.com (aarch64)
+
+jobs:
+  deploy:
+    # Disabled: the target server is aarch64, so the native image must be
+    # built on an ARM64 runner, and the GraalVM build peaks at ~7.5 GB RAM,
+    # more than the 4 GB server can provide. Until an ARM64 runner with
+    # >= 8 GB RAM is registered, build locally in an arm64 container instead.
+    # To re-enable: remove this `if`, set `runs-on` to that runner's label
+    # and make sure the graal image below is available for linux/arm64.
+    if: false
+    runs-on: arm64
+    container:
+      image: git.gregorlohaus.com/gregor/graal:latest
+      credentials:
+        username: lohausgregor@gmail.com
+        password: ${{ secrets.REGPASS }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+      - run: /usr/local/bin/docker-entrypoint.sh postgres &
+      - name: build
+        working-directory: ${{ github.workspace }}/Backend
+        env:
+          JAVA_HOME: /root/.sdkman/candidates/java/current
+        run: /root/.sdkman/candidates/gradle/9.4.0/bin/gradle build
+      - name: deploy
+        shell: bash
+        run: |
+          eval "$(ssh-agent -s)"
+          ssh-add <(echo "${{ secrets.DEPLOYSSHKEY }}")
+          mkdir -p ~/.ssh
+          ssh-keyscan "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          scp ${{ github.workspace }}/Backend/build/native/nativeCompile/gtransfer anon@$DEPLOY_HOST:/home/anon/.local/bin/gtransfernew
+          # one connection: the server rate-limits rapid SSH logins
+          ssh anon@$DEPLOY_HOST "set -e; cd /home/anon/.local/bin; chmod +x gtransfernew; mv gtransfer gtransferback; mv gtransfernew gtransfer; sudo systemctl restart gtransfer"
